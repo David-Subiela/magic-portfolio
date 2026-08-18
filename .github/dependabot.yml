@@ -1,0 +1,19 @@
+version: 1
+updates:
+  # Configuración para paquetes de Node.js
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  
+  # Actualiza la imagen base de Node (node:22-alpine) en tu Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # Configuración para actualizar las propias GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
