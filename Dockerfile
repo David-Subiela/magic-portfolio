@@ -2,7 +2,7 @@
 # ETAPA 1: BUILD
 # =========================
 
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ RUN npm run build
 # ETAPA 2: PRODUCCIÓN
 # =========================
 
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 
 WORKDIR /app
 
