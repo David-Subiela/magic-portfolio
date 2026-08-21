@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout 
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar lint
+        run: npm run lint
+
+      - name: Construir aplicación
+        run: npm run build
+
+      - name: Construir imagen Docker
+        run: docker build -t magic-portfolio:${{ github.sha }} .
+      
+      - name: Escanear imagen con Trivy
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: magic-portfolio:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
