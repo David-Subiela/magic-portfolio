@@ -30,7 +30,7 @@ jobs:
         run: docker build -t magic-portfolio:${{ github.sha }} .
       
       - name: Escanear imagen con Trivy
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: magic-portfolio:${{ github.sha }}
           format: table
