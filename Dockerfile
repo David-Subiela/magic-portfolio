@@ -25,6 +25,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# 0. Parcheamos paquetes del sistema operativo (reduce hallazgos de Trivy)
+RUN apk update && apk upgrade --no-cache
+
 # 1. Copiamos los archivos asignando la propiedad al usuario 'node'
 # El flag --chown=node:node asigna la propiedad durante la copia sin crear capas extra
 COPY --chown=node:node package*.json ./
