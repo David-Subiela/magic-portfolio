@@ -2,7 +2,7 @@
 # ETAPA 1: BUILD
 # =========================
 
-FROM node:22-alpine AS builder
+FROM node:22-alpine AS nodebuilder
 
 WORKDIR /app
 
@@ -25,12 +25,25 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY package*.json ./
+# 1. Copiamos los archivos asignando la propiedad al usuario 'node'
+# El flag --chown=node:node asigna la propiedad durante la copia sin crear capas extra
+COPY --chown=node:node package*.json ./
 
+# 2. Instalación limpia de dependencias de producción
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
+# 3. Copiamos los artefactos compilados asignando la propiedad al usuario 'node'
+COPY --chown=node:node --from=nodebuilder /app/.next ./.next
+COPY --chown=node:node --from=nodebuilder /app/public ./public
+COPY --chown=node:node --from=nodebuilder /app/next.config.* ./
+
+# Hacemos que todo el directorio /app sea de SOLO LECTURA (555 o 444)
+RUN chmod -R 555 /app
+# Si la app necesitara escribir en alguna carpeta específica (ej. /app/tmp o /app/cache):
+# RUN chmod -R 755 /app/tmp
+
+# 4. CAMBIO DE SEGURIDAD: Dejamos de ser 'root' y pasamos al usuario sin privilegios 'node'
+USER node
 
 EXPOSE 3000
 

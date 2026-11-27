@@ -12,3 +12,10 @@ coverage
 *.tsbuildinfo
 .DS_Store
 *.pem
+
+# Infraestructura, hooks y documentación (no necesarios dentro del contenedor)
+k8s/
+terraform/
+docker-compose*.y*ml
+.pre-commit-config.yaml
+*.md

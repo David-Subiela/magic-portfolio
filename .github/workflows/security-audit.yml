@@ -1,0 +1,19 @@
+name: Workflow Security Audit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Escanear seguridad de Actions con Zizmor
+        uses: zizmor/zizmor-action@v1
+        with:
+          args: .github/workflows/

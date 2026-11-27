@@ -1,39 +1,118 @@
-name: CI
+name: CI/CD Pipeline - magic-portfolio
 
 on:
-  pull_request:
   push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+# Evita ejecuciones duplicadas en la misma rama si haces varios pushes seguidos
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Permisos mínimos necesarios para el GITHUB_TOKEN (Seguridad Least Privilege)
+permissions:
+  contents: read
+  packages: write # Requerido para publicar la imagen en GHCR
 
 jobs:
-  build:
+  # ==========================================
+  # JOB 1: CALIDAD, LINTING Y PRUEBAS
+  # ==========================================
+  lint-and-test:
+    name: Linting, Pruebas y Seguridad del Código
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout 
+      - name: 1. Descargar código fuente
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: 2. Configurar entorno Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
 
-      - name: Instalar dependencias
+      - name: 3. Instalación determinista de dependencias
         run: npm ci
+        # Ejemplo multilínea (usando la barra vertical |):
+        # run: |
+        #   echo "Iniciando proceso de compilación..."
+        #   npm run build
+        #   echo "Compilación completada con éxito."
 
-      - name: Ejecutar lint
-        run: npm run lint
+      - name: 4. Linter de código
+        run: npm run lint --if-present
 
-      - name: Construir aplicación
-        run: npm run build
+      - name: 5. Ejecutar pruebas unitarias
+        run: npm test --if-present
 
-      - name: Construir imagen Docker
-        run: docker build -t magic-portfolio:${{ github.sha }} .
-      
-      - name: Escanear imagen con Trivy
+  # ==========================================
+  # JOB 2: SEGURIDAD DE IMAGEN Y PUBLICACIÓN (GHCR)
+  # ==========================================
+  docker-build-push:
+    name: Construcción, Escaneo (Trivy) y Publicación en GHCR
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    # Solo publica si el evento es un push a main o una ejecución manual
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    permissions: # PERMISOS ESPECÍFICOS DEL JOB: Solo aquí concedemos escritura en el Registro de Paquetes
+      contents: read
+      packages: write
+
+    steps:
+      - name: 1. Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar Docker Buildx (Compilación avanzada y caché)
+        uses: docker/setup-buildx-action@v3
+
+      - name: 3. Autenticarse en GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 4. Extraer metadatos y etiquetas para Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=branch
+            type=sha,format=short
+
+      - name: 5. Construir imagen Docker en memoria local
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true # Carga la imagen localmente en el runner de Docker para poder escanearla
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 6. Escaneo de vulnerabilidades de la imagen con Trivy
         uses: aquasecurity/trivy-action@0.33.1
         with:
-          image-ref: magic-portfolio:${{ github.sha }}
+          image-ref: ${{ steps.meta.outputs.tags }}
           format: table
           exit-code: '1'
           ignore-unfixed: true
           severity: CRITICAL,HIGH
+
+      - name: 7. Publicar imagen en GHCR (Solo si Trivy no encontró vulnerabilidades)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true # Ahora sí sube la imagen al registro en la nube
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
