@@ -99,7 +99,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: 6. Escaneo de vulnerabilidades de la imagen con Trivy
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.tags }}
           format: table
